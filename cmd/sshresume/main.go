@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/wish/bubbletea"
 	"github.com/charmbracelet/wish/logging"
 	"github.com/vinayakankugoyal/sshresume/pkg/config"
+	"github.com/vinayakankugoyal/sshresume/pkg/pqcrypto"
 	"github.com/vinayakankugoyal/sshresume/pkg/teahandler"
 
 	"github.com/charmbracelet/lipgloss"
@@ -40,7 +41,11 @@ func main() {
 
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(*host, *port)),
+		// Two host keys: ML-DSA-65 (post-quantum) for clients that support it,
+		// Ed25519 for stock OpenSSH, which can't verify ML-DSA yet.
+		pqcrypto.WithMLDSAHostKey(".ssh/id_mldsa65"),
 		wish.WithHostKeyPath(".ssh/id_ed25519"),
+		pqcrypto.WithPostQuantumOnly(),
 		wish.WithMiddleware(
 			bubbletea.Middleware(teahandler.NewHandler(cfg)),
 			activeterm.Middleware(), // Bubble Tea apps usually require a PTY.
@@ -48,7 +53,7 @@ func main() {
 		),
 	)
 	if err != nil {
-		log.Error("Could not start server", "error", err)
+		log.Fatal("Could not start server", "error", err)
 	}
 
 	done := make(chan os.Signal, 1)

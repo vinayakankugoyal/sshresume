@@ -5,7 +5,7 @@ primary_region = "ewr"
 
 # Persist the SSH host key across restarts/redeploys so returning
 # visitors don't get "host key changed" warnings. The app writes/reads
-# /app/.ssh/id_ed25519 (generated on first boot if absent).
+# /app/.ssh/id_mldsa65 and /app/.ssh/id_ed25519 (generated on first boot if absent).
 [[mounts]]
   source = "sshkey"
   destination = "/app/.ssh"

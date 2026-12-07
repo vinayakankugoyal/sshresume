@@ -9,6 +9,7 @@ An interactive resume/portfolio accessible via SSH, built with Go and [Charm](ht
 - 🎨 **Markdown Support** - Write content in markdown with syntax highlighting via [Glamour](https://github.com/charmbracelet/glamour).
 - ⌨️ **Keyboard Navigation** - Intuitive vim-like keybindings for browsing and reading.
 - 🔐 **SSH Server** - Self-hosted SSH server with automatic host key generation.
+- 🛡️ **Post-Quantum Crypto** - Key exchange is restricted to hybrid ML-KEM-768 + X25519 (classical-only clients are refused), and the server has an ML-DSA-65 host key.
 
 ## Demo
 
@@ -21,7 +22,7 @@ ssh resume.purelydysfunctional.com
 
 ### Prerequisites
 
-- Go 1.25.3 or later
+- Go 1.27 or later (needed for `crypto/mldsa`)
 - SSH client (for testing)
 
 ### Build from Source
@@ -144,9 +145,28 @@ make lint
 make clean
 ```
 
+## Post-Quantum Cryptography
+
+The server only negotiates post-quantum algorithms (see `pkg/pqcrypto`):
+
+| Category     | Allowed                                                   |
+|--------------|-----------------------------------------------------------|
+| Key exchange | `mlkem768x25519-sha256` (hybrid ML-KEM-768 + X25519)      |
+| Ciphers      | `chacha20-poly1305@openssh.com`, `aes256-gcm@openssh.com` |
+| MACs         | `hmac-sha2-512-etm@openssh.com`, `hmac-sha2-256-etm@openssh.com` |
+
+Clients need **OpenSSH 9.9 or newer**. Older clients fail with `no matching key exchange method found`.
+
+The server has two host keys. **ML-DSA-65** (`.ssh/id_mldsa65`) is post-quantum, and clients that support it can verify it. **Ed25519** (`.ssh/id_ed25519`) is there because stock OpenSSH (as of 10.3) cannot verify ML-DSA host keys yet. The client chooses which key to check. Once OpenSSH supports ML-DSA, the Ed25519 key can be removed. Either way, recorded sessions stay safe, because session secrecy comes from the ML-KEM key exchange, not the host key.
+
 ## SSH Host Key
 
-On first run, the server will generate an SSH host key at `.ssh/id_ed25519` if it doesn't exist. This key is used to identify your SSH server.
+On first run, the server generates both host keys in `.ssh/` if they do not exist:
+
+- `id_mldsa65` holds the 32-byte ML-DSA-65 seed in a PEM block (OpenSSH has no private key format for ML-DSA yet). `id_mldsa65.pub` has the public key in `authorized_keys` format.
+- `id_ed25519` and `id_ed25519.pub` are a standard OpenSSH key pair.
+
+Keep the `.ssh` directory across restarts, so returning visitors do not get "host key changed" warnings.
 
 ## Deployment
 
